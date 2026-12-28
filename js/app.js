@@ -327,7 +327,7 @@ function arrange(sc, opt) {
     return out.sort((a, b) => a.tl - b.tl);
   };
   const mel = expand(line, true);
-  const octSel = SaxMusic.chooseOctave(mel.map(n => n.p), opt.sax, opt.transpose);
+  const octSel = SaxMusic.chooseOctave(mel.map(n => n.p), opt.sax, opt.transpose, opt.voice);
   const oct = octSel.shift;
   const trans = SaxMusic.SAXES[opt.sax].trans;
   // fermatas: pausa curta depois da nota, igual no som e na animação
@@ -351,28 +351,151 @@ function arrange(sc, opt) {
     }
   }
   return { notes, acc, fifths: SaxMusic.writtenFifths(sc.fifths, opt.sax, opt.transpose),
-    voice: opt.voice, sax: opt.sax, octShift: oct, folded,
+    voice: opt.voice, sax: opt.sax, octShift: oct, folded, beginnerRule: !!octSel.beginnerRule,
     writtenLo: Math.min(...notes.map(n => n.w)), writtenHi: Math.max(...notes.map(n => n.w)),
     bars: [...offsets.map(sec), sec(totalBeats)], hidden: [], end: sec(totalBeats),
     bpm: opt.bpm, barBeats: [...offsets, totalBeats] };
 }
 
-// ---------- synthetic sax
-async function synth(song,backing){const SR=44100,len=Math.ceil((song.end+INTRO+LEADIN+2.4)*SR),buf=new Float32Array(len);let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/1073741823.5-1;
- const bright={soprano:1.3,alto:1,tenor:.74,baritone:.52}[song.sax],formant=f0=>{const f=f0/bright;return .25+1.3*Math.exp(-(((f-650)/420)**2))+.8*Math.exp(-(((f-1500)/600)**2))+.25*Math.exp(-(((f-2900)/900)**2))};
- const TAB=2048,sine=Float32Array.from({length:TAB},(_,i)=>Math.sin(i/TAB*2*Math.PI));let count=0;
- for(const n of song.notes){const f=440*2**((n.m-69)/12),H=Math.min(22,Math.floor(9000/f)),table=new Float32Array(TAB);
-  for(let h=1;h<=H;h++){const a=formant(h*f)/Math.pow(h,.95),ph=h*h*97;for(let i=0;i<TAB;i++)table[i]+=a*sine[(i*h+ph)%TAB]}let mx=0;for(const v of table)mx=Math.max(mx,Math.abs(v));
-  const dur=n.e-n.t+.05,N=dur*SR|0,at=(n.t+INTRO+LEADIN)*SR|0;let ph=0,lp=0;
-  for(let i=0;i<N&&at+i<len;i++){const s=i/SR,env=Math.min(1,s/.045)*Math.min(1,(dur-s)/.07)*(1+.12*Math.min(1,s/.5)-.06*Math.exp(-s*8));
-   const vib=1+.0055*Math.sin(2*Math.PI*5.2*s)*Math.min(1,Math.max(0,(s-.35)/.4)),scoop=1-.012*Math.exp(-s*40);ph=(ph+f*vib*scoop*TAB/SR)%TAB;const k=ph|0,v=table[k]+(table[(k+1)%TAB]-table[k])*(ph-k);
-   const noise=rnd();lp+=.25*(noise-lp);buf[at+i]+=(v/mx*.42+(noise-lp)*(.018+.05*Math.exp(-s*30)))*env}
-  if(++count%10==0)await new Promise(r=>setTimeout(r))}
- if(backing)for(const n of song.acc){const f=440*2**((n.m-69)/12),dur=n.e-n.t+.12,N=dur*SR|0,at=(n.t+INTRO+LEADIN)*SR|0;
-  for(let i=0;i<N&&at+i<len;i++){const s=i/SR,p=2*Math.PI*f*s,env=Math.min(1,s/.09)*Math.min(1,(dur-s)/.12);buf[at+i]+=(Math.sin(p)+.3*Math.sin(2*p)+.12*Math.sin(3*p))*env*.038}
-  if(++count%25==0)await new Promise(r=>setTimeout(r))}
- const wet=buf.slice();for(const[d,g]of[[.037,.2],[.061,.17],[.097,.13],[.149,.1],[.233,.07],[.347,.045]]){const k=d*SR|0;for(let i=k;i<len;i++)wet[i]+=g*buf[i-k]}
- let max=1e-9;for(const v of wet)max=Math.max(max,Math.abs(v));for(let i=0;i<len;i++)wet[i]*=.85/max;return{data:wet,sr:SR}}
+// ---------- som: gravações reais de saxofone + sintetizado de reserva ----------
+// Gravações reais (tonejs-instruments/Karoryfer, CC-BY 3.0 — ver
+// samples/saxophone/LICENCA.txt), as mesmas do aplicativo antigo. O solo é
+// renderizado num buffer único (tela e vídeo leem o mesmo buffer, sincronia
+// exata com as chaves): cada nota usa a gravação mais perto, com pitch-shift
+// por reamostragem, sustentação em loop com crossfade e envelope sem clique.
+// Abaixo da gravação mais grave (Dó#3, MIDI 49) — o barítono soa até 36 —
+// esticar a gravação mais de uma oitava para baixo é o que fazia o barítono
+// do aplicativo antigo soar falhado; aqui essas notas ganham, misturada em
+// proporção crescente, uma fundamental sintetizada com formantes de saxofone
+// e filtro passa-baixas proporcional, para o grave ficar contínuo e cheio
+// sem buraco, picote nem clique. Sem os sons baixados/sem internet, o solo
+// cai para o sintetizado de antes, sem travar.
+const SAMPLES = { state: 'idle', data: null, promise: null, failedAt: 0 };
+async function loadSamples(onProgress) {
+  if (SAMPLES.state === 'ready') return true;
+  if (SAMPLES.promise) return SAMPLES.promise;
+  SAMPLES.state = 'loading';
+  SAMPLES.promise = (async () => {
+    try {
+      const idx = await (await fetch('samples/saxophone/index.json')).json();
+      const ac = audioCtx(), data = new Map(); let done = 0;
+      const queue = [...idx.notas];
+      await Promise.all(Array.from({ length: 6 }, async () => {
+        while (queue.length) {
+          const n = queue.shift();
+          const r = await fetch('samples/saxophone/' + n.file);
+          if (!r.ok) throw Error('sample ' + n.file);
+          const buf = await ac.decodeAudioData(await r.arrayBuffer());
+          data.set(n.midi, { data: buf.getChannelData(0).slice(), sr: buf.sampleRate });
+          if (onProgress) onProgress(++done, idx.notas.length);
+        }
+      }));
+      SAMPLES.data = data; SAMPLES.state = 'ready';
+      document.body.dataset.samples = 'ready';
+      return true;
+    } catch (e) {
+      SAMPLES.state = 'failed'; SAMPLES.failedAt = Date.now();
+      document.body.dataset.samples = 'failed';
+      return false;
+    } finally { SAMPLES.promise = null }
+  })();
+  return SAMPLES.promise;
+}
+async function ensureSamples(onProgress) {
+  if (SAMPLES.state === 'ready') return true;
+  if (SAMPLES.state === 'failed' && Date.now() - SAMPLES.failedAt < 60000) return false;
+  return loadSamples(onProgress);
+}
+
+async function synth(song, backing, samples) {
+  const SR = 44100, len = Math.ceil((song.end + INTRO + LEADIN + 2.4) * SR), buf = new Float32Array(len);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
+  const bright = { soprano: 1.3, alto: 1, tenor: .74, baritone: .52 }[song.sax];
+  const formant = f0 => { const f = f0 / bright; return .25 + 1.3 * Math.exp(-(((f - 650) / 420) ** 2)) + .8 * Math.exp(-(((f - 1500) / 600) ** 2)) + .25 * Math.exp(-(((f - 2900) / 900) ** 2)) };
+  const TAB = 2048, sine = Float32Array.from({ length: TAB }, (_, i) => Math.sin(i / TAB * 2 * Math.PI));
+  // caráter por saxofone sobre a mesma gravação: filtro passa-baixas de
+  // 1 polo misturado ao sinal seco (soprano com presença, barítono escuro)
+  const carater = { soprano: { fc: 9500, mix: .12, pres: .45, gain: .95 },
+                    alto:     { fc: 6800, mix: .30, pres: .12, gain: 1 },
+                    tenor:    { fc: 5000, mix: .55, pres: 0,   gain: 1.05 },
+                    baritone: { fc: 3400, mix: .78, pres: 0,   gain: 1.12 } }[song.sax];
+  const sampleMidis = samples ? [...samples.keys()].sort((a, b) => a - b) : [];
+  const lowest = sampleMidis[0] ?? 49;
+  let count = 0;
+  for (const n of song.notes) {
+    const f = 440 * 2 ** ((n.m - 69) / 12);
+    const dur = n.e - n.t + .14, N = dur * SR | 0, at = (n.t + INTRO + LEADIN) * SR | 0;
+    // fundamental sintetizada: solo inteiro no modo reserva; só reforço
+    // proporcional nas notas abaixo da gravação mais grave (barítono grave)
+    const abaixo = samples ? Math.max(0, lowest - n.m) : 0;
+    const synthMix = !samples ? 1 : Math.min(.62, abaixo * .055);
+    let table = null, mx = 1;
+    if (synthMix > 0) {
+      const H = Math.min(22, Math.floor(9000 / f)); table = new Float32Array(TAB);
+      for (let h = 1; h <= H; h++) { const a = formant(h * f) / Math.pow(h, .95), ph = h * h * 97;
+        for (let i = 0; i < TAB; i++) table[i] += a * sine[(i * h + ph) % TAB] }
+      mx = 0; for (const v of table) mx = Math.max(mx, Math.abs(v));
+    }
+    // gravação mais perto + sustentação em loop com crossfade (a gravação tem
+    // ~6,3s sustentados; nota longa não acaba antes nem clica na emenda)
+    let src = null, rate = 1, loopA = 0, loopB = 0, xfade = 0;
+    if (samples) {
+      const near = sampleMidis.reduce((a, b) => Math.abs(b - n.m) < Math.abs(a - n.m) ? b : a);
+      src = samples.get(near); rate = 2 ** ((n.m - near) / 12) * src.sr / SR;
+      loopA = 2.2 * src.sr; loopB = Math.min(4.9 * src.sr, src.data.length - .4 * src.sr);
+      xfade = .35 * src.sr;
+    }
+    const interp = pos => { const k = Math.floor(pos), fr = pos - k;
+      const a = src.data[Math.min(k, src.data.length - 1)], b = src.data[Math.min(k + 1, src.data.length - 1)];
+      return a + (b - a) * fr };
+    const sampleAt = pos => {
+      if (pos <= loopB - xfade) return interp(pos);
+      const cyc = (pos - (loopB - xfade)) % (loopB - xfade - loopA), q = loopA + cyc;
+      if (cyc >= xfade) return interp(q);
+      const c = cyc / xfade;   // crossfade de potência igual na emenda
+      return interp(loopB - xfade + cyc) * Math.cos(c * Math.PI / 2) + interp(q) * Math.sin(c * Math.PI / 2);
+    };
+    // anti-aliasing ao subir a altura e escurecimento proporcional ao descer
+    const fc = Math.min(carater.fc, rate > 1 ? 15000 / rate : carater.fc);
+    const alpha = 1 - Math.exp(-2 * Math.PI * fc / SR);
+    let ph = 0, lp = 0, lpN = 0;
+    for (let i = 0; i < N && at + i < len; i++) {
+      const s = i / SR;
+      const env = Math.min(1, s / .035) * Math.min(1, (dur - s) / .12);
+      let v = 0;
+      if (src) {
+        const raw = sampleAt(i * rate);
+        lp += alpha * (raw - lp);
+        v += (raw * (1 - carater.mix) + lp * carater.mix + (raw - lp) * carater.pres)
+             * .78 * carater.gain * (1 - synthMix * .55);
+      }
+      if (table) {
+        const vib = 1 + .0055 * Math.sin(2 * Math.PI * 5.2 * s) * Math.min(1, Math.max(0, (s - .35) / .4));
+        const scoop = 1 - .012 * Math.exp(-s * 40);
+        ph = (ph + f * vib * scoop * TAB / SR) % TAB;
+        const k = ph | 0, tv = table[k] + (table[(k + 1) % TAB] - table[k]) * (ph - k);
+        const noise = rnd(); lpN += .25 * (noise - lpN);
+        v += (tv / mx * .42 + (noise - lpN) * (.018 + .05 * Math.exp(-s * 30))) * synthMix;
+      }
+      buf[at + i] += v * env;
+    }
+    if (++count % 10 == 0) await new Promise(r => setTimeout(r));
+  }
+  if (backing) for (const n of song.acc) {
+    const f = 440 * 2 ** ((n.m - 69) / 12), dur = n.e - n.t + .12, N = dur * SR | 0, at = (n.t + INTRO + LEADIN) * SR | 0;
+    for (let i = 0; i < N && at + i < len; i++) { const s = i / SR, p = 2 * Math.PI * f * s;
+      const env = Math.min(1, s / .09) * Math.min(1, (dur - s) / .12);
+      buf[at + i] += (Math.sin(p) + .3 * Math.sin(2 * p) + .12 * Math.sin(3 * p)) * env * .038 }
+    if (++count % 25 == 0) await new Promise(r => setTimeout(r));
+  }
+  const wet = buf.slice();
+  for (const [d, g] of [[.037, .2], [.061, .17], [.097, .13], [.149, .1], [.233, .07], [.347, .045]]) {
+    const k = d * SR | 0; for (let i = k; i < len; i++) wet[i] += g * buf[i - k];
+  }
+  let max = 1e-9; for (const v of wet) max = Math.max(max, Math.abs(v));
+  for (let i = 0; i < len; i++) wet[i] *= .85 / max;
+  return { data: wet, sr: SR };
+}
 
 // ---------- interface ----------
 const $ = id => document.getElementById(id);
@@ -407,14 +530,18 @@ async function build() {
       bpm: +$('bpm').value || 72, verseMode: $('verse').value });
     SONG = { ...a }; texts();
     document.body.dataset.ready = '0';
-    status('Preparando o som…');
-    const s = await synth(a, $('backing').checked); if (v != version) return;
+    status('Preparando o som real do saxofone…');
+    const real = await ensureSamples((d, t) => { if (v === version) status(`Baixando os sons do saxofone… ${d}/${t}`) });
+    if (v != version) return;
+    const s = await synth(a, $('backing').checked, real ? SAMPLES.data : null); if (v != version) return;
+    document.body.dataset.sound = real ? 'real' : 'synth';
     synthBuf = audioCtx().createBuffer(1, s.data.length, s.sr); synthBuf.copyToChannel(s.data, 0);
     document.body.dataset.ready = '1';
     document.body.dataset.notes = a.notes.length;
     document.body.dataset.written = a.writtenLo + '-' + a.writtenHi;
     document.body.dataset.oct = a.octShift;
-    status(`Pronto: ${a.notes.length} notas no solo` + (a.octShift ? ` (oitava ${a.octShift > 0 ? '+' : ''}${a.octShift / 12} para caber na digitação)` : '')
+    status(`Pronto: ${a.notes.length} notas no solo` + (a.beginnerRule ? ' (tenor uma oitava abaixo, para iniciantes)' : a.octShift ? ` (oitava ${a.octShift > 0 ? '+' : ''}${a.octShift / 12} para caber na digitação)` : '')
+      + (real ? ' Som real de saxofone' : ' Som sintetizado — os sons reais não baixaram; toque em “Baixar sons do sax (offline)”')
       + (a.folded ? `; ${a.folded} nota(s) extrema(s) dobraram de oitava` : '') + '.'
       + (inPreview() ? ' Prévia grátis de 15 segundos — o hino completo é Pro ⭐.' : ''));
     draw();
@@ -497,6 +624,22 @@ $('offline').onclick = async () => {
   $('offlineMsg').textContent = ok + ' de ' + catalog.length + ' hinos salvos para uso offline.';
   b.disabled = false;
 };
+$('samplesBtn').onclick = async () => {
+  const b = $('samplesBtn'); b.disabled = true;
+  $('samplesMsg').textContent = 'Baixando os sons do saxofone…';
+  SAMPLES.failedAt = 0;
+  const ok = SAMPLES.state === 'ready' ? true
+    : await loadSamples((d, t) => $('samplesMsg').textContent = `Baixando os sons do saxofone… ${d}/${t}`);
+  // garante os arquivos no cache do service worker para o uso offline
+  if (ok && SAMPLES.data) {
+    try { const idx = await (await fetch('samples/saxophone/index.json')).json();
+      for (const n of idx.notas) await fetch('samples/saxophone/' + n.file); } catch {}
+  }
+  $('samplesMsg').textContent = ok ? 'Sons reais do saxofone baixados — funcionam offline.'
+    : 'Não consegui baixar os sons agora (sem internet?). O som sintetizado continua funcionando.';
+  b.disabled = false;
+  if (ok && score) build();
+};
 $('file').onchange = async e => { const f = e.target.files[0];
   if (f) await loadScore(await f.arrayBuffer(), { title: f.name.replace(/\.\w+$/, '') }); e.target.value = '' };
 addEventListener('dragover', e => e.preventDefault());
@@ -568,6 +711,7 @@ if (window.SaxPro) SaxPro.onUnlock(() => {
   status('Pro ativo ✓ Os 480 hinos estão liberados. Toque em Tocar para continuar.');
   draw();
 });
+window.SaxDebug = { buffer: () => synthBuf, song: () => SONG, samples: () => SAMPLES.state };
 let installPrompt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('install').hidden = false });
 $('install').onclick = async () => { if (installPrompt) { installPrompt.prompt(); installPrompt = null; $('install').hidden = true } };

@@ -1,0 +1,167 @@
+{
+ "instrumento": "saxophone",
+ "fonte": "tonejs-instruments (nbrosowsky) — samples Karoryfer",
+ "licenca": "CC-BY 3.0",
+ "notas": [
+  {
+   "file": "Cs3.mp3",
+   "name": "Cs3",
+   "midi": 49
+  },
+  {
+   "file": "D3.mp3",
+   "name": "D3",
+   "midi": 50
+  },
+  {
+   "file": "Ds3.mp3",
+   "name": "Ds3",
+   "midi": 51
+  },
+  {
+   "file": "E3.mp3",
+   "name": "E3",
+   "midi": 52
+  },
+  {
+   "file": "F3.mp3",
+   "name": "F3",
+   "midi": 53
+  },
+  {
+   "file": "Fs3.mp3",
+   "name": "Fs3",
+   "midi": 54
+  },
+  {
+   "file": "G3.mp3",
+   "name": "G3",
+   "midi": 55
+  },
+  {
+   "file": "Gs3.mp3",
+   "name": "Gs3",
+   "midi": 56
+  },
+  {
+   "file": "As3.mp3",
+   "name": "As3",
+   "midi": 58
+  },
+  {
+   "file": "B3.mp3",
+   "name": "B3",
+   "midi": 59
+  },
+  {
+   "file": "C4.mp3",
+   "name": "C4",
+   "midi": 60
+  },
+  {
+   "file": "Cs4.mp3",
+   "name": "Cs4",
+   "midi": 61
+  },
+  {
+   "file": "D4.mp3",
+   "name": "D4",
+   "midi": 62
+  },
+  {
+   "file": "Ds4.mp3",
+   "name": "Ds4",
+   "midi": 63
+  },
+  {
+   "file": "E4.mp3",
+   "name": "E4",
+   "midi": 64
+  },
+  {
+   "file": "F4.mp3",
+   "name": "F4",
+   "midi": 65
+  },
+  {
+   "file": "Fs4.mp3",
+   "name": "Fs4",
+   "midi": 66
+  },
+  {
+   "file": "G4.mp3",
+   "name": "G4",
+   "midi": 67
+  },
+  {
+   "file": "Gs4.mp3",
+   "name": "Gs4",
+   "midi": 68
+  },
+  {
+   "file": "A4.mp3",
+   "name": "A4",
+   "midi": 69
+  },
+  {
+   "file": "As4.mp3",
+   "name": "As4",
+   "midi": 70
+  },
+  {
+   "file": "B4.mp3",
+   "name": "B4",
+   "midi": 71
+  },
+  {
+   "file": "C5.mp3",
+   "name": "C5",
+   "midi": 72
+  },
+  {
+   "file": "Cs5.mp3",
+   "name": "Cs5",
+   "midi": 73
+  },
+  {
+   "file": "D5.mp3",
+   "name": "D5",
+   "midi": 74
+  },
+  {
+   "file": "Ds5.mp3",
+   "name": "Ds5",
+   "midi": 75
+  },
+  {
+   "file": "E5.mp3",
+   "name": "E5",
+   "midi": 76
+  },
+  {
+   "file": "F5.mp3",
+   "name": "F5",
+   "midi": 77
+  },
+  {
+   "file": "Fs5.mp3",
+   "name": "Fs5",
+   "midi": 78
+  },
+  {
+   "file": "G5.mp3",
+   "name": "G5",
+   "midi": 79
+  },
+  {
+   "file": "Gs5.mp3",
+   "name": "Gs5",
+   "midi": 80
+  },
+  {
+   "file": "A5.mp3",
+   "name": "A5",
+   "midi": 81
+  }
+ ]
+}

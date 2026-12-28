@@ -1,0 +1,16 @@
+Sons reais de saxofone (samples/saxophone/*.mp3)
+
+Gravações de saxofone do projeto tonejs-instruments, de Nicholas Brosowsky
+(https://github.com/nbrosowsky/tonejs-instruments), fonte original dos
+samples de saxofone: Karoryfer (conforme sample-source-info.txt do projeto).
+
+Licença dos samples: Creative Commons Attribution 3.0 Unported (CC-BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+Crédito: tonejs-instruments / Nicholas Brosowsky — samples de saxofone
+Karoryfer, sob CC-BY 3.0.
+
+Alterações feitas neste aplicativo: conversão para mono MP3 64 kbps
+(arquivos originais em MP3 mono 44,1 kHz) e reprodução com ajuste de altura
+(pitch-shift) a partir da gravação mais próxima, com envelope e filtro de
+caráter por tipo de saxofone.

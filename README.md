@@ -24,6 +24,19 @@ vídeo vertical** (salvar ou compartilhar).
   áudio próprio opcional (recolhido em "Áudio próprio"), enviar MXL/MusicXML
   próprio, baixar os 480 hinos para uso offline (PWA instalável) e **modo
   leve** para celular fraco (automático em aparelho fraco, com botão).
+- **Som realista**: gravações reais de saxofone (tonejs-instruments/Karoryfer,
+  CC-BY 3.0, crédito em `samples/saxophone/LICENCA.txt`), as mesmas do
+  aplicativo antigo — 32 notas (Dó#3–Lá5) em mono MP3 64 kbps, ~1,6 MB,
+  botão "Baixar sons do sax (offline)" e cache no service worker. Cada nota
+  usa a gravação mais perto com pitch-shift, sustentação em loop com
+  crossfade e caráter por saxofone (soprano mais brilhante, barítono mais
+  escuro). Abaixo da gravação mais grave (o barítono soa até MIDI 36),
+  entra mistura crescente de fundamental sintetizada com formantes, para o
+  grave não ficar falhado como no aplicativo antigo. Sem os sons
+  baixados/sem internet, cai para o sintetizado sem travar.
+- **Regra de iniciante**: sax **tenor tocando a voz soprano é sempre uma
+  oitava abaixo** (escrito = altura do hinário + 2), sem superagudos de
+  palma; vale também com transposição manual do tom.
 
 ## Como publicar (GitHub Pages)
 

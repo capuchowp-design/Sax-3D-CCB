@@ -18,8 +18,8 @@
 <div class="row" style="justify-content:space-between"><h1>Sax 3D CCB</h1><button id="proBtn">⭐ Pro</button></div>
 <fieldset><legend>Hinos</legend>
 <div class="row"><button class="main" id="openHymns">Escolher hino</button><span id="curHymn">Carregando…</span></div>
-<div class="row"><button id="offline">Baixar os 480 hinos (offline)</button><button id="install" hidden>Instalar aplicativo</button></div>
-<p id="offlineMsg" role="status"></p>
+<div class="row"><button id="offline">Baixar os 480 hinos (offline)</button><button id="samplesBtn">Baixar sons do sax (offline)</button><button id="install" hidden>Instalar aplicativo</button></div>
+<p id="offlineMsg" role="status"></p><p id="samplesMsg" role="status"></p>
 <label>Ou abrir MXL ou MusicXML seu<input type="file" id="file" accept=".mxl,.musicxml,.xml"></label>
 <p id="status" role="status"></p></fieldset>
 <fieldset><legend>Instrumento e voz</legend><div class="two">
@@ -59,7 +59,7 @@
 <label class="row"><input type="checkbox" id="lite"> Modo leve (celular fraco)</label></fieldset>
 <details><summary>Áudio próprio (opcional)</summary>
 <fieldset><legend>Áudio próprio</legend><input type="file" id="audio" accept="audio/*" aria-label="Arquivo de áudio">
-<label class="row"><input type="checkbox" id="useUser"> Usar este áudio no lugar do sax sintetizado</label>
+<label class="row"><input type="checkbox" id="useUser"> Usar este áudio no lugar do som do sax</label>
 <label>A 1ª nota começa na gravação em (segundos)<input type="number" id="offset" step="0.05" value="0"></label></fieldset></details>
 <p class="foot">Sax 3D CCB • 480 hinos • funciona offline • <a href="privacidade.html">Privacidade</a></p>
 </div></main>

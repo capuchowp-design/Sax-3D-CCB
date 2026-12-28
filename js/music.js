@@ -20,8 +20,17 @@
      das 7.680 combinações: Hino 413, baixo no sax alto), escolhe a que deixa
      menos notas fora e só essas notas extremas dobram de oitava (foldWritten),
      com registro — nunca corte/clamp mudando a altura soada em silêncio. */
-  function chooseOctave(pitches, sax, transpose) {
+  function chooseOctave(pitches, sax, transpose, voice) {
     const t = SAXES[sax].trans + (transpose || 0), min = SAXES[sax].minWritten;
+    /* Regra de iniciante (W, 2026-12-28): sax tenor tocando a voz soprano é
+       SEMPRE uma oitava abaixo — soando 12 semitons abaixo do soprano do
+       hinário (nota escrita = altura do hinário + 2, sobre o tom transposto
+       se houver). Sem isso o tenor leria a melodia com superagudos de palma
+       (escrito até 90), difíceis para iniciantes, foco dos aplicativos dela. */
+    if (sax === 'tenor' && voice === 'soprano') {
+      const out = pitches.filter(p => p + t - 12 < min || p + t - 12 > MAX_WRITTEN).length;
+      return { shift: -12, out, beginnerRule: true };
+    }
     let best = null;
     for (let s = -36; s <= 36; s += 12) {
       const out = pitches.filter(p => p + t + s < min || p + t + s > MAX_WRITTEN).length;
