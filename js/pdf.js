@@ -1,7 +1,8 @@
 /* Sax 3D CCB — PDF da partitura transposta (recurso Pro), gerado no próprio
    navegador, sem biblioteca externa: PDF vetorial A4 com a pauta da voz e do
-   saxofone escolhidos, armadura transposta, nomes das notas e letra.
-   Limites honestos: notação simples (sem ligaduras de frase, sem digitação,
+   saxofone escolhidos, armadura transposta, DIGITAÇÃO desenhada sob cada
+   nota (mesma tabela fingering() de js/music.js que anima o 3D), nomes das
+   notas e letra. Limites honestos: notação simples (sem ligaduras de frase,
    hastes sem feixe entre colcheias), uma voz por vez. */
 (function () {
   'use strict';
@@ -55,14 +56,14 @@
     const HEAD = 34 + sig * 8;                     // clave + armadura
     const systems = []; let cur = [], curW = 0;
     for (const m of measures) {
-      const w = Math.max(52, m.beats * 26, m.notes.length * 17);
+      const w = Math.max(56, m.beats * 26, m.notes.length * 27);   // espaço p/ o diagrama
       if (cur.length && HEAD + curW + w > CW) { systems.push(cur); cur = []; curW = 0; }
       cur.push({ ...m, w }); curW += w;
     }
     if (cur.length) systems.push(cur);
 
-    const GAP = 7, STAFF = GAP * 4, SYS_H = 88;
-    const pages = [[]]; let y = PH - 108;           // topo do 1º sistema (pág. 1 tem título)
+    const GAP = 7, STAFF = GAP * 4, SYS_H = 142;    // pauta + digitação + nome + letra
+    const pages = [[]]; let y = PH - 208;           // pág. 1: título + legenda da digitação
     const newPage = () => { pages.push([]); y = PH - 64; };
 
     const line = (c, x1, y1, x2, y2, w) => c.push(`${w || 0.7} w ${x1.toFixed(1)} ${y1.toFixed(1)} m ${x2.toFixed(1)} ${y2.toFixed(1)} l S`);
@@ -92,6 +93,47 @@
         (hollow ? '1.1 w S' : 'f'));
     }
 
+    /* Diagrama de digitação sob cada nota: coluna do meio = 6 chaves
+       principais (3 mão esquerda em cima, 3 mão direita embaixo); esquerda =
+       oitava, Sol# e chaves graves do mindinho esquerdo (Sib, Si, Dó# e o Lá
+       grave só do barítono); direita = palma (Ré, Mib, Fá), Fá# agudo, Bis,
+       lateral Mi e graves Mib/Dó do mindinho direito. Preenchida = apertada.
+       As chaves vêm de SaxMusic.fingering() — a mesma tabela do 3D. */
+    const KEYS = [
+      ['oct', -6.5, 3, 1.9, 'oitava'], ['pD', 6.5, 1, 1.8, ''],
+      ['pEb', 6.5, 6, 1.8, ''], ['pF', 6.5, 11, 1.8, ''],
+      ['hF', 6.5, 16, 1.8, ''], ['Bis', 4.6, 10.5, 1.4, ''],
+      ['L1', 0, 8, 2.5, ''], ['L2', 0, 13.5, 2.5, ''], ['L3', 0, 19, 2.5, ''],
+      ['Gs', -6.5, 19, 2, 'Sol#'], ['sE', 6.5, 23, 1.8, ''],
+      ['R1', 0, 26, 2.5, ''], ['R2', 0, 31.5, 2.5, ''], ['R3', 0, 37, 2.5, ''],
+      ['Bb', -6.5, 43, 2, 'Sib grave'], ['Eb', 6.5, 43, 2, 'Mib grave'],
+      ['B', -6.5, 48.5, 2, 'Si grave'], ['C', 6.5, 48.5, 2, 'Dó grave'],
+      ['Cs', -6.5, 54, 2, 'Dó# grave'], ['lowA', -6.5, 59.5, 2, 'Lá grave']
+    ];
+    const DIAG_H = 63;                            // altura do mini-diagrama
+    function circle(c, x, yy, r, filled) {
+      const k = 0.5523;
+      c.push(`${(x - r).toFixed(1)} ${yy.toFixed(1)} m ` +
+        `${(x - r).toFixed(1)} ${(yy + r * k).toFixed(1)} ${(x - r * k).toFixed(1)} ${(yy + r).toFixed(1)} ${x.toFixed(1)} ${(yy + r).toFixed(1)} c ` +
+        `${(x + r * k).toFixed(1)} ${(yy + r).toFixed(1)} ${(x + r).toFixed(1)} ${(yy + r * k).toFixed(1)} ${(x + r).toFixed(1)} ${yy.toFixed(1)} c ` +
+        `${(x + r).toFixed(1)} ${(yy - r * k).toFixed(1)} ${(x + r * k).toFixed(1)} ${(yy - r).toFixed(1)} ${x.toFixed(1)} ${(yy - r).toFixed(1)} c ` +
+        `${(x - r * k).toFixed(1)} ${(yy - r).toFixed(1)} ${(x - r).toFixed(1)} ${(yy - r * k).toFixed(1)} ${(x - r).toFixed(1)} ${yy.toFixed(1)} c ` +
+        (filled ? 'f' : '0.7 w S'));
+    }
+    function fingeringDiagram(c, px, top, pressed, sax, scale, labels) {
+      const set = new Set(pressed);
+      c.push('0 0 0 RG 0 0 0 rg');
+      for (const [id, dx, dy, r, label] of KEYS) {
+        if (id === 'lowA' && sax !== 'baritone') continue;
+        const x = px + dx * scale, yy = top - dy * scale;
+        circle(c, x, yy, r * scale, set.has(id));
+        if (labels && label) {
+          const left = dx < 0;
+          text(c, label, x + (left ? -(r * scale + 3) : r * scale + 3), yy - 2.2, 7, false, left ? 'right' : 'left');
+        }
+      }
+    }
+
     for (const sys of systems) {
       if (y - SYS_H < 56) newPage();
       const c = pages[pages.length - 1];
@@ -108,9 +150,11 @@
       let x = MX + HEAD;
       for (const m of sys) {
         const mw = m.w * scale, x0 = x + 9, x1 = x + mw - 5;
+        let prevPx = -Infinity;
         for (const n of m.notes) {
           const frac = m.beats ? ((n.q || 0) - m.from) / m.beats : 0;
-          const px = x0 + frac * Math.max(8, x1 - x0);
+          const px = Math.max(x0 + frac * Math.max(8, x1 - x0), prevPx + 18.5);
+          prevPx = px;
           const table = flat ? STEPS_F : STEPS, letter = table[n.w % 12];
           const step = Math.floor(n.w / 12 - 1) * 7 + letter, py = stepY(step);
           for (let st = 28; st >= step; st -= 2) line(c, px - 7, stepY(st), px + 7, stepY(st), 0.7);
@@ -129,8 +173,11 @@
           }
           if ([0.75, 1.5, 3].some(d => Math.abs(n.beats - d) < 0.05))
             c.push(`${(px + 8.5).toFixed(1)} ${(py + 2).toFixed(1)} m ${(px + 10.2).toFixed(1)} ${(py + 2).toFixed(1)} l 1.7 w S`);
-          text(c, noteName(n.w), px, bottom - 15, 7.5, true, 'center');
-          if (n.lyr) text(c, n.lyr.replace(/-$/, '-'), px, bottom - 26, 7, false, 'center');
+          /* digitação da nota (mesma tabela do 3D), nome e letra embaixo */
+          const pressed = window.SaxMusic ? SaxMusic.fingering(n.w, song.sax) : [];
+          fingeringDiagram(c, px, bottom - 11, pressed, song.sax, 1, false);
+          text(c, noteName(n.w), px, bottom - 11 - DIAG_H - 9, 7.5, true, 'center');
+          if (n.lyr) text(c, n.lyr.replace(/-$/, '-'), px, bottom - 11 - DIAG_H - 20, 7, false, 'center');
         }
         x += mw;
         line(c, x, bottom, x, bottom + STAFF, 0.8);
@@ -143,6 +190,16 @@
     const sub = [meta.credit, 'Partitura transposta para ' + (SAXNAME[song.sax] || song.sax) + ' - voz ' + song.voice]
       .filter(Boolean).join('  ·  ');
     text(head, sub, PW / 2, PH - 70, 10.5, false, 'center');
+    /* legenda da digitação (diagrama grande com os nomes das chaves) */
+    fingeringDiagram(head, MX + 54, PH - 90, ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], song.sax, 1.35, true);
+    const lx = MX + 128;
+    text(head, 'Digitação embaixo de cada nota:', lx, PH - 100, 10, true, 'left');
+    text(head, 'círculo preenchido = chave apertada; vazio = solta.', lx, PH - 114, 9.5, false, 'left');
+    text(head, 'Coluna do meio: 3 chaves da mão esquerda (em cima)', lx, PH - 128, 9.5, false, 'left');
+    text(head, 'e 3 da mão direita (embaixo), como no aplicativo.', lx, PH - 142, 9.5, false, 'left');
+    text(head, 'À esquerda: oitava, Sol# e as chaves graves.', lx, PH - 156, 9.5, false, 'left');
+    text(head, 'À direita, de cima para baixo: palma Ré, palma Mib,', lx, PH - 170, 9.5, false, 'left');
+    text(head, 'Bis, palma Fá, Fá# agudo, lateral Mi, Mib e Dó graves.', lx, PH - 184, 9.5, false, 'left');
     pages[0] = head.concat(pages[0]);
     pages.forEach((c, i) => {
       text(c, 'Sax 3D CCB', MX, 34, 8.5, false, 'left');

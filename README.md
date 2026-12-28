@@ -62,8 +62,13 @@ Igual ao DigitaHinos Sax antigo, implementado em `js/pro.js`:
 - **Pro:** os **480 hinos completos**, qualquer voz/saxofone, gravação do
   vídeo completo e **PDF da partitura transposta** (`js/pdf.js`, gerado no
   navegador, sem biblioteca externa): A4 vetorial com a pauta da voz e do
-  saxofone escolhidos, armadura transposta, nomes das notas e letra.
-  Notação simples: uma voz por vez, sem ligaduras de frase nem digitação.
+  saxofone escolhidos, armadura transposta, **digitação desenhada embaixo de
+  cada nota** (diagrama de chaves da mesma tabela que anima o 3D, com
+  legenda na primeira página), nomes das notas e letra.
+  Notação simples: uma voz por vez, sem ligaduras de frase.
+- **Vídeo gravado com a duração certa:** ao terminar de gravar, o aplicativo
+  escreve a duração real nos metadados do arquivo (MP4 e WebM), corrigindo o
+  defeito do MediaRecorder que fazia galeria/TikTok lerem só poucos segundos.
 - **Site/PWA:** Pix + código da tabela de licenças dos outros aplicativos,
   com app próprio **`sax-3d`** (o sax antigo usa `sax`; não misturar
   códigos). O código vale só no aparelho onde foi ativado e é restaurado ao

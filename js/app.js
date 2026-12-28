@@ -663,6 +663,104 @@ $('audio').onchange = async e => { const f = e.target.files[0]; if (!f) return;
   try { userBuf = await audioCtx().decodeAudioData(await f.arrayBuffer()); $('useUser').checked = true;
     status('Áudio carregado. Ajuste o início da música se precisar.') }
   catch { status('Este áudio não abriu. Tente um MP3 ou WAV.') } };
+/* Duração real nos metadados do vídeo gravado: o MediaRecorder do Chrome
+   escreve a duração do mdhd em milissegundos ignorando o timescale da
+   faixa (ex.: 36441 com timescale 48000 = 0,76s para o player), e galeria/
+   TikTok leem o vídeo como se tivesse poucos segundos — mesmo defeito do
+   Hinário Fingerstyle. Ao terminar, reescrevemos a duração medida da
+   gravação nas caixas mvhd/tkhd/mdhd do MP4 (cada uma no seu timescale) e
+   no elemento Duration do WebM. Vale para Salvar e Compartilhar (mesmo blob). */
+async function fixMp4Duration(blob, sec) {
+  try {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    const dv = new DataView(buf.buffer);
+    const typeAt = o => String.fromCharCode(buf[o], buf[o + 1], buf[o + 2], buf[o + 3]);
+    let movieTs = 1000;
+    for (let i = 0; i + 24 < buf.length; i++)
+      if (typeAt(i + 4) === 'mvhd') { movieTs = buf[i + 8] === 0 ? dv.getUint32(i + 20) : dv.getUint32(i + 28); break }
+    (function walk(start, end) {
+      let o = start;
+      while (o + 8 <= end) {
+        let size = dv.getUint32(o); const type = typeAt(o + 4);
+        if (size === 1) size = Number(dv.getBigUint64(o + 8)); else if (size === 0) size = end - o;
+        if (size < 8 || o + size > end + 8) break;
+        if (type === 'mvhd' || type === 'mdhd') {
+          const v = buf[o + 8];
+          if (v === 0) { const ts = dv.getUint32(o + 20); if (ts) dv.setUint32(o + 24, Math.round(sec * ts)) }
+          else { const ts = dv.getUint32(o + 28); if (ts) dv.setBigUint64(o + 32, BigInt(Math.round(sec * ts))) }
+        } else if (type === 'tkhd') {
+          const v = buf[o + 8];
+          if (v === 0) dv.setUint32(o + 28, Math.round(sec * movieTs));
+          else dv.setBigUint64(o + 36, BigInt(Math.round(sec * movieTs)));
+        } else if (['moov', 'trak', 'mdia'].includes(type)) walk(o + 8, o + size);
+        o += size;
+      }
+    })(0, buf.length);
+    return new Blob([buf], { type: blob.type });
+  } catch { return blob }
+}
+async function fixWebmDuration(blob, sec) {
+  try {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    const dv = new DataView(buf.buffer);
+    /* lê um elemento EBML: id (com os bits de marca) + tamanho (vint) */
+    const readEl = o => {
+      if (o >= buf.length) return null;
+      let len = 1; while (len <= 4 && !(buf[o] & (0x80 >> (len - 1)))) len++;
+      if (len > 4 || o + len > buf.length) return null;
+      let id = 0; for (let i = 0; i < len; i++) id = id * 256 + buf[o + i];
+      const so = o + len; let slen = 1; while (slen <= 8 && !(buf[so] & (0x80 >> (slen - 1)))) slen++;
+      if (slen > 8 || so + slen > buf.length) return null;
+      let size = buf[so] & (0xFF >> slen), unknown = size === (0xFF >> slen);
+      for (let i = 1; i < slen; i++) { size = size * 256 + buf[so + i]; unknown = unknown && buf[so + i] === 0xFF }
+      return { id, size: unknown ? -1 : size, head: len + slen, sizeOff: so, sizeLen: slen, data: so + slen };
+    };
+    const SEGMENT = 0x18538067, INFO = 0x1549A966, DURATION = 0x4489, TSSCALE = 0x2AD7B1;
+    let seg = null, info = null, durEl = null, scale = 1e6;   // TimestampScale padrão: 1ms
+    for (let o = 0, el; (el = readEl(o)) && o < buf.length;) {
+      if (el.id === SEGMENT) { seg = el; o = el.data; continue }
+      if (seg && el.id === INFO) {
+        info = el;
+        for (let p = el.data, ch; p < el.data + el.size && (ch = readEl(p));) {
+          if (ch.id === DURATION) durEl = ch;
+          if (ch.id === TSSCALE) { scale = 0; for (let i = 0; i < ch.size; i++) scale = scale * 256 + buf[ch.data + i] }
+          p = ch.data + Math.max(0, ch.size);
+        }
+        break;
+      }
+      if (el.size < 0) break;
+      o = el.data + el.size;
+    }
+    if (!info) return blob;
+    const value = sec * 1e9 / scale;                    // Duration é em unidades de TimestampScale
+    if (durEl) {                                        // já existe: reescreve no lugar
+      if (durEl.size === 8) dv.setFloat64(durEl.data, value);
+      else if (durEl.size === 4) dv.setFloat32(durEl.data, value);
+      else return blob;
+      return new Blob([buf], { type: blob.type });
+    }
+    /* não existe (caso do MediaRecorder): insere Duration float64 no fim do
+       Info e ajusta os tamanhos de Info e Segment (se não forem "unknown") */
+    const ins = new Uint8Array(11);
+    ins[0] = 0x44; ins[1] = 0x89; ins[2] = 0x88;
+    new DataView(ins.buffer).setFloat64(3, value);
+    const at = info.data + info.size;
+    const out = new Uint8Array(buf.length + ins.length);
+    out.set(buf.subarray(0, at)); out.set(ins, at); out.set(buf.subarray(at), at + ins.length);
+    const odv = new DataView(out.buffer);
+    const bump = el => {                                // soma 11 ao tamanho, se couber no vint
+      if (!el || el.size < 0) return true;
+      const max = Math.pow(2, 7 * el.sizeLen) - 2;
+      if (el.size + ins.length > max) return false;
+      let v = el.size + ins.length;
+      for (let i = el.sizeLen - 1; i >= 0; i--) { out[el.sizeOff + i] = v & 0xFF; v = Math.floor(v / 256) }
+      out[el.sizeOff] |= 0x80 >> (el.sizeLen - 1);
+      return true;
+    };
+    if (!bump(info) || !bump(seg)) return blob;
+    return new Blob([out], { type: blob.type });
+  } catch { return blob }
+}
 $('record').onclick = async () => {
   if (rec?.state == 'recording') { rec.onstop = null; rec.stop(); stop(); $('record').textContent = 'Gravar vídeo'; status('Gravação cancelada.'); return }
   if (!SONG || (!synthBuf && !userBuf)) return;
@@ -672,12 +770,17 @@ $('record').onclick = async () => {
   const type = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
     .find(t => MediaRecorder.isTypeSupported(t));
   const chunks = []; rec = new MediaRecorder(new MediaStream(tracks), { mimeType: type, videoBitsPerSecond: 8e6 });
+  let recT0 = 0;
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  rec.onstop = () => { recorded = { blob: new Blob(chunks, { type }), ext: type.startsWith('video/mp4') ? 'mp4' : 'webm' };
+  rec.onstop = async () => {
+    const sec = Math.max(.1, (performance.now() - recT0) / 1000);
+    let blob = new Blob(chunks, { type });
+    blob = type.startsWith('video/mp4') ? await fixMp4Duration(blob, sec) : await fixWebmDuration(blob, sec);
+    recorded = { blob, ext: type.startsWith('video/mp4') ? 'mp4' : 'webm' };
     $('save').hidden = false; $('share').hidden = !navigator.canShare;
     $('record').textContent = 'Gravar vídeo';
     status(`Vídeo gravado (${(recorded.blob.size / 1e6).toFixed(1)} MB). Salve ou compartilhe.`) };
-  rec.start(1000); $('record').textContent = 'Cancelar gravação'; $('save').hidden = true; $('share').hidden = true;
+  recT0 = performance.now(); rec.start(1000); $('record').textContent = 'Cancelar gravação'; $('save').hidden = true; $('share').hidden = true;
   status('Gravando em tempo real, do início. Deixe esta aba aberta e visível.'
     + (inPreview() ? ' Neste hino, a gravação é só da prévia de 15 segundos (Pro grava completo).' : ''));
   await play();
