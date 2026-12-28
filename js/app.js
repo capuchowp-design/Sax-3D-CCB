@@ -339,7 +339,7 @@ function arrange(sc, opt) {
     const wRaw = n.p + opt.transpose + oct + trans;
     const w = SaxMusic.foldWritten(wRaw, opt.sax);      // só notas extremas, se preciso
     if (w !== wRaw) folded++;
-    return { t: sec(n.tl), e: sec(n.tl + n.d), beats: n.d, w, m: w - trans, lyr: n.lyr };
+    return { t: sec(n.tl), e: sec(n.tl + n.d), beats: n.d, q: n.tl, w, m: w - trans, lyr: n.lyr };
   });
   const seen = new Set(), acc = [];
   for (const v of ['S', 'A', 'T', 'B']) {
@@ -353,7 +353,8 @@ function arrange(sc, opt) {
   return { notes, acc, fifths: SaxMusic.writtenFifths(sc.fifths, opt.sax, opt.transpose),
     voice: opt.voice, sax: opt.sax, octShift: oct, folded,
     writtenLo: Math.min(...notes.map(n => n.w)), writtenHi: Math.max(...notes.map(n => n.w)),
-    bars: [...offsets.map(sec), sec(totalBeats)], hidden: [], end: sec(totalBeats) };
+    bars: [...offsets.map(sec), sec(totalBeats)], hidden: [], end: sec(totalBeats),
+    bpm: opt.bpm, barBeats: [...offsets, totalBeats] };
 }
 
 // ---------- synthetic sax
@@ -382,19 +383,25 @@ const status = m => $('status').textContent = m;
 const store = { get() { try { return JSON.parse(localStorage.getItem('sax3d') || '{}') } catch { return {} } },
   set() { try { localStorage.setItem('sax3d', JSON.stringify({ handle: $('handle').value, color: $('color').value, sax: $('sax').value, voice: $('voice').value, view: $('view').value, verse: $('verse').value, lite: $('lite').checked })) } catch {} } };
 const total = () => SONG ? INTRO + LEADIN + SONG.end + 1.8 : 0;
+/* Pro: hinos 51–480 sem Pro tocam só a prévia — 15s de música depois da capa
+   (INTRO+LEADIN não contam). Vale para qualquer voz/saxofone e para a
+   gravação: o vídeo de um hino em prévia grava só a prévia. */
+const previewLimit = () => window.SaxPro ? SaxPro.previewLimit(curHymn && curHymn.n) : Infinity;
+const previewEnd = () => { const lim = previewLimit(); return lim === Infinity ? Infinity : INTRO + LEADIN + lim };
+const inPreview = () => previewLimit() !== Infinity && previewEnd() < total();
 function setColor(hex) { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); ACC = hex; ACCV = c.map(v => v / 255); RGB = c.join(',') }
 function audioCtx() { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); gain = AC.createGain(); gain.connect(AC.destination); if (AC.createMediaStreamDestination) { dest = AC.createMediaStreamDestination(); gain.connect(dest) } } return AC }
 function texts() { if (!SONG) return; const t = $('title').value.trim() || 'Sem título';
   SONG.coverTitle = t; SONG.title = (curHymn ? String(curHymn.n).padStart(3, '0') + ' — ' : '') + t;
   SONG.credit = $('credit').value.trim(); SONG.handle = $('handle').value.trim(); draw() }
-function draw() { if (SONG) { const t = now(); frame(t); $('seek').max = total(); $('seek').value = t; $('time').textContent = `${fmt(t)} / ${fmt(total())}` } }
+function draw() { if (SONG) { const t = now(); frame(t); $('seek').max = Math.min(total(), previewEnd()); $('seek').value = t;
+  $('time').textContent = `${fmt(t)} / ${fmt(total())}` + (inPreview() ? ' · prévia 0:15' : '') } }
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const now = () => playing ? Math.max(0, AC.currentTime - startAt) : pos;
 function stop() { if (playing) { pos = now(); playing = false } try { source?.stop() } catch {} source = null; $('play').textContent = 'Tocar' }
 async function build() {
   const v = ++version; stop(); pos = 0; synthBuf = null; recorded = null; $('save').hidden = true; $('share').hidden = true;
   try {
-    if (window.SaxPro) SaxPro.guard({ hymn: curHymn && curHymn.n, sax: $('sax').value, voice: $('voice').value });
     if ($('sax').value != SAX || !meshes.length) buildSax($('sax').value);
     const a = arrange(score, { sax: $('sax').value, voice: $('voice').value, transpose: +$('transpose').value,
       bpm: +$('bpm').value || 72, verseMode: $('verse').value });
@@ -408,12 +415,15 @@ async function build() {
     document.body.dataset.written = a.writtenLo + '-' + a.writtenHi;
     document.body.dataset.oct = a.octShift;
     status(`Pronto: ${a.notes.length} notas no solo` + (a.octShift ? ` (oitava ${a.octShift > 0 ? '+' : ''}${a.octShift / 12} para caber na digitação)` : '')
-      + (a.folded ? `; ${a.folded} nota(s) extrema(s) dobraram de oitava` : '') + '.');
+      + (a.folded ? `; ${a.folded} nota(s) extrema(s) dobraram de oitava` : '') + '.'
+      + (inPreview() ? ' Prévia grátis de 15 segundos — o hino completo é Pro ⭐.' : ''));
     draw();
   } catch (e) { status('Não foi possível preparar: ' + e.message) }
 }
 async function play() {
-  if (!SONG) return; const ac = audioCtx(); await ac.resume(); if (pos >= total() - .05) pos = 0;
+  if (!SONG) return; const ac = audioCtx(); await ac.resume();
+  if (pos >= total() - .05) pos = 0;
+  else if (inPreview() && pos >= previewEnd() - .05) pos = 0;   // rever a prévia do início
   source = ac.createBufferSource(); const user = userBuf && $('useUser').checked;
   if (user) { source.buffer = userBuf; const when = INTRO + LEADIN - (+$('offset').value || 0);
     source.connect(gain); source.start(ac.currentTime + .06 + Math.max(0, when - pos), Math.max(0, pos - when)) }
@@ -423,11 +433,25 @@ async function play() {
   startAt = ac.currentTime + .06 - pos; playing = true; $('play').textContent = 'Pausar';
 }
 let lastDraw = 0;
-function loop(ts) {
-  if (playing) {
-    if (!LITE || ts - lastDraw >= 33) { lastDraw = ts; const t = now();
-      if (t >= total()) { stop(); pos = total(); if (rec?.state == 'recording') rec.stop() } draw() }
+/* fim da reprodução/prévia: chamado pelo loop de desenho E por um vigia de
+   timer — em aba oculta o requestAnimationFrame para, mas o áudio e a
+   gravação continuam, e a prévia não pode vazar por isso */
+function checkEnd() {
+  if (!playing) return false;
+  const end = Math.min(total(), previewEnd());
+  if (now() < end) return false;
+  const wasPreview = inPreview() && end < total(), wasRec = rec?.state == 'recording';
+  stop(); pos = end; if (wasRec) rec.stop(); draw();
+  if (wasPreview) {
+    status('Fim da prévia gratuita de 15 segundos. O hino completo é Pro ⭐.');
+    document.body.dataset.previewStopped = '1';
+    if (window.SaxPro) SaxPro.open('preview');
   }
+  return true;
+}
+setInterval(checkEnd, 200);
+function loop(ts) {
+  if (playing && !checkEnd() && (!LITE || ts - lastDraw >= 33)) { lastDraw = ts; draw() }
   requestAnimationFrame(loop);
 }
 function loadScore(buf, meta) {
@@ -438,7 +462,8 @@ function loadScore(buf, meta) {
     $('credit').value = meta.author || score.composer || '';
     $('bpm').value = Math.round(score.tempo || 72); $('transpose').value = 0;
     userBuf = null; $('audio').value = ''; $('useUser').checked = false;
-    $('curHymn').textContent = curHymn ? `Hino ${String(curHymn.n).padStart(3, '0')} — ${curHymn.title}` : 'Partitura enviada por você';
+    $('curHymn').textContent = (curHymn ? `Hino ${String(curHymn.n).padStart(3, '0')} — ${curHymn.title}` : 'Partitura enviada por você')
+      + (window.SaxPro && curHymn && SaxPro.isPreviewHymn(curHymn.n) ? ' 🔒 prévia' : '');
     return build();
   } catch (e) { status('Não consegui abrir: ' + e.message) }
 }
@@ -456,7 +481,7 @@ function renderCatalog(q) {
   const nq = norm(q);
   $('hymnList').innerHTML = catalog
     .filter(h => !nq || String(h.n).includes(nq) || norm(h.title).includes(nq) || norm(h.author).includes(nq))
-    .map(h => `<button class="hymnrow" data-n="${h.n}"><b>${String(h.n).padStart(3, '0')}</b><span>${esc(h.title)}</span><span class="a">${esc(h.author || '')}</span></button>`)
+    .map(h => `<button class="hymnrow" data-n="${h.n}"><b>${String(h.n).padStart(3, '0')}</b><span>${esc(h.title)}</span><span class="a">${esc(h.author || '')}</span><span class="lock">${window.SaxPro && SaxPro.isPreviewHymn(h.n) ? '🔒' : ''}</span></button>`)
     .join('') || '<p id="status">Nenhum hino encontrado.</p>';
   for (const b of $('hymnList').querySelectorAll('.hymnrow'))
     b.onclick = () => { $('hymnModal').classList.remove('show'); openHymn(+b.dataset.n) };
@@ -479,7 +504,8 @@ addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransf
   if (f) loadScore(await f.arrayBuffer(), { title: f.name.replace(/\.\w+$/, '') }) });
 $('play').onclick = () => { if (rec?.state == 'recording') return; playing ? stop() : play() };
 $('restart').onclick = async () => { if (rec?.state == 'recording') return; stop(); pos = 0; draw(); await play() };
-$('seek').oninput = e => { if (rec?.state == 'recording') return; const was = playing; stop(); pos = +e.target.value; draw(); if (was) play() };
+$('seek').oninput = e => { if (rec?.state == 'recording') return; const was = playing; stop();
+  pos = Math.min(+e.target.value, previewEnd()); draw(); if (was) play() };
 for (const id of ['title', 'credit', 'handle']) $(id).oninput = () => { texts(); store.set() };
 $('sax').onchange = $('voice').onchange = $('verse').onchange = () => { store.set(); score && build() };
 $('view').onchange = e => { VIEW = e.target.value; store.set(); draw() };
@@ -509,7 +535,8 @@ $('record').onclick = async () => {
     $('record').textContent = 'Gravar vídeo';
     status(`Vídeo gravado (${(recorded.blob.size / 1e6).toFixed(1)} MB). Salve ou compartilhe.`) };
   rec.start(1000); $('record').textContent = 'Cancelar gravação'; $('save').hidden = true; $('share').hidden = true;
-  status('Gravando em tempo real, do início. Deixe esta aba aberta e visível.');
+  status('Gravando em tempo real, do início. Deixe esta aba aberta e visível.'
+    + (inPreview() ? ' Neste hino, a gravação é só da prévia de 15 segundos (Pro grava completo).' : ''));
   await play();
 };
 const videoName = () => (SONG.title.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'solo') + '.' + recorded.ext;
@@ -520,6 +547,27 @@ $('share').onclick = async () => { if (!recorded) return;
   const file = new File([recorded.blob], videoName(), { type: recorded.blob.type });
   try { await navigator.share({ files: [file], title: SONG.title }) }
   catch (e) { if (e.name !== 'AbortError') status('Não foi possível compartilhar. Use Salvar vídeo.') } };
+/* PDF da partitura transposta: recurso Pro (qualquer hino) */
+$('pdfBtn').onclick = () => {
+  if (!SONG) return;
+  if (window.SaxPro && !SaxPro.guard('pdf')) return;
+  try {
+    const blob = SaxPdf.generate(SONG, { title: SONG.title, credit: SONG.credit });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = (SONG.title.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'partitura') +
+      ' - sax ' + SONG.sax + ' ' + SONG.voice + '.pdf';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    status('PDF da partitura gerado (' + Math.round(blob.size / 1024) + ' KB).');
+  } catch (e) { status('Não foi possível gerar o PDF: ' + e.message) }
+};
+/* ao ativar o Pro: some o selo, a lista perde os cadeados e o hino atual
+   continua de onde a prévia parou (botão Tocar) */
+if (window.SaxPro) SaxPro.onUnlock(() => {
+  renderCatalog($('hymnSearch').value);
+  if (curHymn) $('curHymn').textContent = `Hino ${String(curHymn.n).padStart(3, '0')} — ${curHymn.title}`;
+  status('Pro ativo ✓ Os 480 hinos estão liberados. Toque em Tocar para continuar.');
+  draw();
+});
 let installPrompt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('install').hidden = false });
 $('install').onclick = async () => { if (installPrompt) { installPrompt.prompt(); installPrompt = null; $('install').hidden = true } };

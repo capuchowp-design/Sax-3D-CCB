@@ -36,16 +36,30 @@ A cada versão nova publicada, **mude o `CACHE_NAME` em `sw.js`** (ex.:
 `sax-3d-ccb-v1.0.1`), senão quem já instalou continua com a versão antiga em
 cache.
 
-## Pro (preparado, ainda não aplicado)
+## Pro (R$ 19,90, pagamento único — aprovado por W em 2026-12-28)
 
-Nesta etapa nada está travado. A estrutura está isolada em `js/pro.js`, com a
-proposta espelhando o DigitaHinos Sax antigo (R$ 19,90; grátis 1–50 no
-site/PWA e prévia de 15s nos demais; Pro com os 480 completos e PDFs), usando
-na tabela de licenças o app próprio **`sax-3d`** para não misturar com os
-códigos do sax antigo (`sax`). A divisão final é decisão da W.
+Igual ao DigitaHinos Sax antigo, implementado em `js/pro.js`:
+
+- **Grátis no site/PWA:** hinos **1–50 completos**; nos demais, **prévia de
+  15 segundos de música** (depois da capa, que não conta), em qualquer voz e
+  qualquer saxofone, incluindo barítono e voz baixo. Buscar e selecionar
+  qualquer hino é livre (🔒 nos hinos acima de 50); ao fim da prévia a
+  reprodução pausa e abre o Pro. Gravar vídeo de um hino em prévia grava só
+  a prévia.
+- **Pro:** os **480 hinos completos**, qualquer voz/saxofone, gravação do
+  vídeo completo e **PDF da partitura transposta** (`js/pdf.js`, gerado no
+  navegador, sem biblioteca externa): A4 vetorial com a pauta da voz e do
+  saxofone escolhidos, armadura transposta, nomes das notas e letra.
+  Notação simples: uma voz por vez, sem ligaduras de frase nem digitação.
+- **Site/PWA:** Pix + código da tabela de licenças dos outros aplicativos,
+  com app próprio **`sax-3d`** (o sax antigo usa `sax`; não misturar
+  códigos). O código vale só no aparelho onde foi ativado e é restaurado ao
+  reabrir. Os códigos `sax-3d` ainda precisam ser gerados na tabela.
 
 ## Android / Play Store (depois)
 
 Pacote sugerido: **`br.com.digitahinos.sax3d`**. A página de privacidade já
-está pronta em `privacidade.html`. Na Play, a compra do Pro é direta pela
+está pronta em `privacidade.html`. O hook da compra já está pronto em
+`js/pro.js` (`AndroidBridge.buyPro/restorePro/checkPro`, produto
+**`pro_desbloqueio`**, como no sax antigo): na Play a compra é direta pela
 Google Play, sem Pix (Pix + código só no site/PWA).

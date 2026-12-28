@@ -15,7 +15,7 @@
 <input type="range" id="seek" min="0" step="0.01" value="0" aria-label="Posição do vídeo">
 <div class="row"><button class="main" id="play">Tocar</button><button id="restart">Do início</button><span id="time">0:00</span></div></div>
 <div class="side">
-<h1>Sax 3D CCB</h1>
+<div class="row" style="justify-content:space-between"><h1>Sax 3D CCB</h1><button id="proBtn">⭐ Pro</button></div>
 <fieldset><legend>Hinos</legend>
 <div class="row"><button class="main" id="openHymns">Escolher hino</button><span id="curHymn">Carregando…</span></div>
 <div class="row"><button id="offline">Baixar os 480 hinos (offline)</button><button id="install" hidden>Instalar aplicativo</button></div>
@@ -39,7 +39,9 @@
 <fieldset><legend>Exportar</legend><div class="row">
 <button class="main" id="record">Gravar vídeo</button>
 <button id="save" hidden>Salvar vídeo</button>
-<button id="share" hidden>Compartilhar</button></div></fieldset>
+<button id="share" hidden>Compartilhar</button>
+<button id="pdfBtn">PDF da partitura 🔒</button></div>
+<p class="foot">Grátis: hinos 1–50 completos e prévia de 15s nos demais. Pro (R$ 19,90): 480 completos + PDF da partitura transposta.</p></fieldset>
 <fieldset><legend>Capa e cores</legend><label>Título<input id="title"></label>
 <div class="two"><label>Autor<input id="credit"></label><label>Seu @<input id="handle" value="@digitahinos"></label></div>
 <label>Enquadramento<select id="view"><option value="keys">Perto, foco nas chaves</option><option value="full">Sax inteiro</option></select></label>
@@ -65,10 +67,14 @@
 <div class="dialog-head"><h2>Selecionar hino</h2><button id="closeHymns" aria-label="Fechar">✕</button></div>
 <input id="hymnSearch" placeholder="Buscar por número, título ou autor" autocomplete="off">
 <div class="hymnlist" id="hymnList"></div></div></div>
+<div class="modal" id="proModal"><div class="dialog">
+<div class="dialog-head"><h2>⭐ Sax 3D CCB Pro</h2><button id="closePro" aria-label="Fechar">✕</button></div>
+<div id="proBody"></div></div></div>
 <script src="js/xml.js"></script>
 <script src="js/mxl.js"></script>
 <script src="js/music.js"></script>
 <script src="js/pro.js"></script>
+<script src="js/pdf.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
