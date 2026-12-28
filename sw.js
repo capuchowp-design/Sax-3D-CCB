@@ -1,5 +1,5 @@
 /* Sax 3D CCB — service worker. Ao publicar uma versão nova, mude CACHE_NAME. */
-const CACHE_NAME = 'sax-3d-ccb-v1.3.0';
+const CACHE_NAME = 'sax-3d-ccb-v1.3.1';
 const CORE = ['./', './index.html', './style.css', './manifest.json', './privacidade.html',
   './hinos/index.json', './samples/saxophone/index.json', './js/xml.js', './js/mxl.js', './js/music.js', './js/pro.js', './js/pdf.js', './js/app.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/favicon.png', './icons/apple-touch-icon.png'];

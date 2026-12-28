@@ -93,43 +93,77 @@
         (hollow ? '1.1 w S' : 'f'));
     }
 
-    /* Diagrama de digitação sob cada nota: coluna do meio = 6 chaves
-       principais (3 mão esquerda em cima, 3 mão direita embaixo); esquerda =
-       oitava, Sol# e chaves graves do mindinho esquerdo (Sib, Si, Dó# e o Lá
-       grave só do barítono); direita = palma (Ré, Mib, Fá), Fá# agudo, Bis,
-       lateral Mi e graves Mib/Dó do mindinho direito. Preenchida = apertada.
-       As chaves vêm de SaxMusic.fingering() — a mesma tabela do 3D. */
+    /* Diagrama de digitação sob cada nota: o MESMO desenho do aplicativo
+       antigo de sax de W (posições relativas ao corpo, [dx, y, rx, ry,
+       rotação]), em preto e branco: corpo atrás em cinza bem claro com
+       traço, chave apertada preta preenchida, solta branca com traço.
+       As chaves apertadas vêm de SaxMusic.fingering() — a mesma tabela do
+       3D — mapeadas para as posições antigas (oct=oitava, L1/L2/L3 e
+       R1/R2/R3 principais, palma, mindinhos, laterais). As laterais k2/k3/k4
+       do desenho antigo são desenhadas vazias, como no original. O Lá grave
+       (lowA, só barítono, não existia no antigo) entra no mesmo estilo junto
+       às graves do mindinho esquerdo. */
     const KEYS = [
-      ['oct', -6.5, 3, 1.9, 'oitava'], ['pD', 6.5, 1, 1.8, ''],
-      ['pEb', 6.5, 6, 1.8, ''], ['pF', 6.5, 11, 1.8, ''],
-      ['hF', 6.5, 16, 1.8, ''], ['Bis', 4.6, 10.5, 1.4, ''],
-      ['L1', 0, 8, 2.5, ''], ['L2', 0, 13.5, 2.5, ''], ['L3', 0, 19, 2.5, ''],
-      ['Gs', -6.5, 19, 2, 'Sol#'], ['sE', 6.5, 23, 1.8, ''],
-      ['R1', 0, 26, 2.5, ''], ['R2', 0, 31.5, 2.5, ''], ['R3', 0, 37, 2.5, ''],
-      ['Bb', -6.5, 43, 2, 'Sib grave'], ['Eb', 6.5, 43, 2, 'Mib grave'],
-      ['B', -6.5, 48.5, 2, 'Si grave'], ['C', 6.5, 48.5, 2, 'Dó grave'],
-      ['Cs', -6.5, 54, 2, 'Dó# grave'], ['lowA', -6.5, 59.5, 2, 'Lá grave']
+      // [id, dx, y, rx, ry, rotação, rótulo da legenda, lado do rótulo]
+      ['oct', -52, 295, 15, 34, 0.15, 'oitava', 'left'],
+      ['pEb', 44, 318, 10, 26, -0.35, '', ''],
+      ['L1', 0, 335, 26, 22, 0, '', ''],
+      ['pD', 58, 345, 10, 26, -0.35, 'palma', 'right'],
+      ['pF', 48, 368, 10, 26, -0.35, '', ''],
+      ['Bis', 0, 370, 10, 8, 0, '', ''],
+      ['L2', 0, 402, 26, 22, 0, '', ''],
+      ['Gs', 40, 428, 19, 7, -0.1, 'Sol# e graves', 'right'],
+      ['Cs', 62, 445, 19, 7, 0, '', ''],
+      ['B', 32, 451, 19, 7, 0, '', ''],
+      ['L3', 0, 452, 26, 22, 0, '', ''],
+      ['Bb', 40, 468, 19, 7, 0, '', ''],
+      ['lowA', 52, 486, 19, 7, 0, 'Lá grave', 'right'],
+      ['sE', -40, 525, 13, 22, 0.1, 'laterais', 'left'],
+      [null, -40, 568, 12, 20, 0, '', ''],          // k2 do antigo (vazia)
+      [null, -41, 610, 12, 20, 0, '', ''],          // k3 do antigo (vazia)
+      ['R1', 0, 615, 25, 21, 0, '', ''],
+      [null, -32, 658, 8, 16, 0.1, '', ''],         // k4 do antigo (vazia)
+      ['R2', 0, 674, 25, 21, 0, '', ''],
+      ['hF', -36, 704, 8, 14, 0.3, 'Fá# agudo', 'left'],
+      ['R3', 0, 735, 25, 21, 0, '', ''],
+      ['Eb', -18, 772, 25, 10, 0, 'Mib/Dó graves', 'right'],
+      ['C', -18, 793, 25, 10, 0, '', '']
     ];
     const DIAG_H = 63;                            // altura do mini-diagrama
-    function circle(c, x, yy, r, filled) {
-      const k = 0.5523;
-      c.push(`${(x - r).toFixed(1)} ${yy.toFixed(1)} m ` +
-        `${(x - r).toFixed(1)} ${(yy + r * k).toFixed(1)} ${(x - r * k).toFixed(1)} ${(yy + r).toFixed(1)} ${x.toFixed(1)} ${(yy + r).toFixed(1)} c ` +
-        `${(x + r * k).toFixed(1)} ${(yy + r).toFixed(1)} ${(x + r).toFixed(1)} ${(yy + r * k).toFixed(1)} ${(x + r).toFixed(1)} ${yy.toFixed(1)} c ` +
-        `${(x + r).toFixed(1)} ${(yy - r * k).toFixed(1)} ${(x + r * k).toFixed(1)} ${(yy - r).toFixed(1)} ${x.toFixed(1)} ${(yy - r).toFixed(1)} c ` +
-        `${(x - r * k).toFixed(1)} ${(yy - r).toFixed(1)} ${(x - r).toFixed(1)} ${(yy - r * k).toFixed(1)} ${(x - r).toFixed(1)} ${yy.toFixed(1)} c ` +
-        (filled ? 'f' : '0.7 w S'));
+    const DIAG_Y0 = 261;                          // topo do desenho antigo
+    function ellipse(c, x, yy, rx, ry, rot, filled, w) {
+      const k = 0.5523, cos = Math.cos(rot), sin = Math.sin(rot);
+      const P = (a, b) => [(x + a * cos - b * sin).toFixed(1), (yy + a * sin + b * cos).toFixed(1)].join(' ');
+      c.push(`${w.toFixed(2)} w ${P(-rx, 0)} m ` +
+        `${P(-rx, ry * k)} ${P(-rx * k, ry)} ${P(0, ry)} c ` +
+        `${P(rx * k, ry)} ${P(rx, ry * k)} ${P(rx, 0)} c ` +
+        `${P(rx, -ry * k)} ${P(rx * k, -ry)} ${P(0, -ry)} c ` +
+        `${P(-rx * k, -ry)} ${P(-rx, -ry * k)} ${P(-rx, 0)} c ` +
+        (filled ? '0 0 0 rg B' : '1 1 1 rg B'));
     }
     function fingeringDiagram(c, px, top, pressed, sax, scale, labels) {
-      const set = new Set(pressed);
-      c.push('0 0 0 RG 0 0 0 rg');
-      for (const [id, dx, dy, r, label] of KEYS) {
+      const set = new Set(pressed), S = 0.115 * scale, w = Math.max(0.55, 5 * S);
+      const X = dx => px + dx * S, Y = y => top - (y - DIAG_Y0) * S;
+      /* corpo do sax atrás: retângulo arredondado cinza bem claro com traço */
+      const bx1 = X(-34), bx2 = X(34), by1 = Y(812), by2 = Y(275), r = 20 * S, k = 0.5523 * r;
+      c.push('0 0 0 RG 0.93 0.93 0.93 rg ' + w.toFixed(2) + ' w ' +
+        `${(bx1 + r).toFixed(1)} ${by1.toFixed(1)} m ${(bx2 - r).toFixed(1)} ${by1.toFixed(1)} l ` +
+        `${(bx2 - r + k).toFixed(1)} ${by1.toFixed(1)} ${bx2.toFixed(1)} ${(by1 + r - k).toFixed(1)} ${bx2.toFixed(1)} ${(by1 + r).toFixed(1)} c ` +
+        `${bx2.toFixed(1)} ${(by2 - r).toFixed(1)} l ` +
+        `${bx2.toFixed(1)} ${(by2 - r + k).toFixed(1)} ${(bx2 - r + k).toFixed(1)} ${by2.toFixed(1)} ${(bx2 - r).toFixed(1)} ${by2.toFixed(1)} c ` +
+        `${(bx1 + r).toFixed(1)} ${by2.toFixed(1)} l ` +
+        `${(bx1 + r - k).toFixed(1)} ${by2.toFixed(1)} ${bx1.toFixed(1)} ${(by2 - r + k).toFixed(1)} ${bx1.toFixed(1)} ${(by2 - r).toFixed(1)} c ` +
+        `${bx1.toFixed(1)} ${(by1 + r).toFixed(1)} l ` +
+        `${bx1.toFixed(1)} ${(by1 + r - k).toFixed(1)} ${(bx1 + r - k).toFixed(1)} ${by1.toFixed(1)} ${(bx1 + r).toFixed(1)} ${by1.toFixed(1)} c B`);
+      c.push('0 0 0 RG');
+      for (const [id, dx, y, rx, ry, rot, label, side] of KEYS) {
         if (id === 'lowA' && sax !== 'baritone') continue;
-        const x = px + dx * scale, yy = top - dy * scale;
-        circle(c, x, yy, r * scale, set.has(id));
+        const x = X(dx), yy = Y(y);
+        /* rotação do desenho antigo (y para baixo) inverte no PDF (y p/ cima) */
+        ellipse(c, x, yy, rx * S, ry * S, -rot, !!id && set.has(id), w);
         if (labels && label) {
-          const left = dx < 0;
-          text(c, label, x + (left ? -(r * scale + 3) : r * scale + 3), yy - 2.2, 7, false, left ? 'right' : 'left');
+          const left = side === 'left';
+          text(c, label, x + (left ? -(rx * S + 4) : rx * S + 8), yy - 2.2, 7, false, left ? 'right' : 'left');
         }
       }
     }
@@ -190,16 +224,18 @@
     const sub = [meta.credit, 'Partitura transposta para ' + (SAXNAME[song.sax] || song.sax) + ' - voz ' + song.voice]
       .filter(Boolean).join('  ·  ');
     text(head, sub, PW / 2, PH - 70, 10.5, false, 'center');
-    /* legenda da digitação (diagrama grande com os nomes das chaves) */
-    fingeringDiagram(head, MX + 54, PH - 90, ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], song.sax, 1.35, true);
-    const lx = MX + 128;
+    /* legenda da digitação (mesmo diagrama, grande, em preto e branco) */
+    fingeringDiagram(head, MX + 52, PH - 88, ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], song.sax, 1.55, true);
+    const lx = MX + 140;
     text(head, 'Digitação embaixo de cada nota:', lx, PH - 100, 10, true, 'left');
-    text(head, 'círculo preenchido = chave apertada; vazio = solta.', lx, PH - 114, 9.5, false, 'left');
-    text(head, 'Coluna do meio: 3 chaves da mão esquerda (em cima)', lx, PH - 128, 9.5, false, 'left');
-    text(head, 'e 3 da mão direita (embaixo), como no aplicativo.', lx, PH - 142, 9.5, false, 'left');
-    text(head, 'À esquerda: oitava, Sol# e as chaves graves.', lx, PH - 156, 9.5, false, 'left');
-    text(head, 'À direita, de cima para baixo: palma Ré, palma Mib,', lx, PH - 170, 9.5, false, 'left');
-    text(head, 'Bis, palma Fá, Fá# agudo, lateral Mi, Mib e Dó graves.', lx, PH - 184, 9.5, false, 'left');
+    text(head, 'preta = chave apertada; branca = solta.', lx, PH - 114, 9.5, false, 'left');
+    text(head, 'Mão esquerda na parte de cima (oitava, palma', lx, PH - 128, 9.5, false, 'left');
+    text(head, 'e as 3 chaves principais); mão direita na parte', lx, PH - 142, 9.5, false, 'left');
+    text(head, 'de baixo (laterais e as 3 chaves principais).', lx, PH - 156, 9.5, false, 'left');
+    text(head, 'Ao lado do corpo: Sol# e as graves do mindinho', lx, PH - 170, 9.5, false, 'left');
+    text(head, song.sax === 'baritone'
+      ? 'esquerdo (com o Lá grave); embaixo, Mib e Dó graves.'
+      : 'esquerdo; embaixo, Mib e Dó graves do direito.', lx, PH - 184, 9.5, false, 'left');
     pages[0] = head.concat(pages[0]);
     pages.forEach((c, i) => {
       text(c, 'Sax 3D CCB', MX, 34, 8.5, false, 'left');
