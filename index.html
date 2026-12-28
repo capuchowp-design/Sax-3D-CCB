@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1016">
+<meta name="description" content="Sax 3D CCB — 480 hinos no saxofone soprano, alto, tenor e barítono, nas vozes soprano, contralto, tenor e baixo, com partitura transposta, digitação nas chaves e gravação de vídeo vertical.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icons/favicon.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Sax 3D CCB</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="stage"><canvas id="c" width="720" height="1280" aria-label="Prévia do vídeo"></canvas>
+<input type="range" id="seek" min="0" step="0.01" value="0" aria-label="Posição do vídeo">
+<div class="row"><button class="main" id="play">Tocar</button><button id="restart">Do início</button><span id="time">0:00</span></div></div>
+<div class="side">
+<h1>Sax 3D CCB</h1>
+<fieldset><legend>Hinos</legend>
+<div class="row"><button class="main" id="openHymns">Escolher hino</button><span id="curHymn">Carregando…</span></div>
+<div class="row"><button id="offline">Baixar os 480 hinos (offline)</button><button id="install" hidden>Instalar aplicativo</button></div>
+<p id="offlineMsg" role="status"></p>
+<label>Ou abrir MXL ou MusicXML seu<input type="file" id="file" accept=".mxl,.musicxml,.xml"></label>
+<p id="status" role="status"></p></fieldset>
+<fieldset><legend>Instrumento e voz</legend><div class="two">
+<label>Saxofone<select id="sax">
+<option value="alto">Alto (curvo, Mi♭)</option>
+<option value="soprano">Soprano (reto, Si♭)</option>
+<option value="tenor">Tenor (curvo, Si♭)</option>
+<option value="baritone">Barítono (Mi♭)</option></select></label>
+<label>Voz tocada<select id="voice">
+<option value="soprano">Soprano (melodia)</option>
+<option value="contralto">Contralto</option>
+<option value="tenor">Tenor</option>
+<option value="baixo">Baixo</option></select></label></div>
+<label>Versos<select id="verse">
+<option value="one">Um verso só (com coro)</option>
+<option value="full">Hino inteiro (todos os versos)</option></select></label></fieldset>
+<fieldset><legend>Exportar</legend><div class="row">
+<button class="main" id="record">Gravar vídeo</button>
+<button id="save" hidden>Salvar vídeo</button>
+<button id="share" hidden>Compartilhar</button></div></fieldset>
+<fieldset><legend>Capa e cores</legend><label>Título<input id="title"></label>
+<div class="two"><label>Autor<input id="credit"></label><label>Seu @<input id="handle" value="@digitahinos"></label></div>
+<label>Enquadramento<select id="view"><option value="keys">Perto, foco nas chaves</option><option value="full">Sax inteiro</option></select></label>
+<div class="row"><input type="color" id="color" value="#a6f01e" aria-label="Cor de destaque">
+<button data-color="#a6f01e" style="background:#a6f01e" aria-label="Verde-limão"></button>
+<button data-color="#2f9bff" style="background:#2f9bff" aria-label="Azul"></button>
+<button data-color="#19c98a" style="background:#19c98a" aria-label="Verde"></button>
+<button data-color="#a56bff" style="background:#a56bff" aria-label="Roxo"></button>
+<button data-color="#ff4d7a" style="background:#ff4d7a" aria-label="Rosa"></button>
+<button data-color="#f2b233" style="background:#f2b233" aria-label="Dourado"></button></div></fieldset>
+<fieldset><legend>Música</legend><div class="two">
+<label>Andamento (BPM)<input type="number" id="bpm" min="30" max="240"></label>
+<label>Transpor o tom (semitons)<input type="number" id="transpose" min="-11" max="11" value="0"></label></div>
+<label class="row"><input type="checkbox" id="backing" checked> Acompanhamento suave das outras vozes</label>
+<label class="row"><input type="checkbox" id="lite"> Modo leve (celular fraco)</label></fieldset>
+<details><summary>Áudio próprio (opcional)</summary>
+<fieldset><legend>Áudio próprio</legend><input type="file" id="audio" accept="audio/*" aria-label="Arquivo de áudio">
+<label class="row"><input type="checkbox" id="useUser"> Usar este áudio no lugar do sax sintetizado</label>
+<label>A 1ª nota começa na gravação em (segundos)<input type="number" id="offset" step="0.05" value="0"></label></fieldset></details>
+<p class="foot">Sax 3D CCB • 480 hinos • funciona offline • <a href="privacidade.html">Privacidade</a></p>
+</div></main>
+<div class="modal" id="hymnModal"><div class="dialog">
+<div class="dialog-head"><h2>Selecionar hino</h2><button id="closeHymns" aria-label="Fechar">✕</button></div>
+<input id="hymnSearch" placeholder="Buscar por número, título ou autor" autocomplete="off">
+<div class="hymnlist" id="hymnList"></div></div></div>
+<script src="js/xml.js"></script>
+<script src="js/mxl.js"></script>
+<script src="js/music.js"></script>
+<script src="js/pro.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
